@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PORTAL DE TABULAÇÃO PME | NEXUS</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #1E293B; --accent: #D4AF37; --bg: #F8FAFC;
+            --text: #334155; --border: #E2E8F0; --success: #059669; --danger: #B91C1C;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background: #f1f5f9; color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+        /* LOGIN */
+        #login-screen { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: var(--primary); }
+        .login-card { background: white; padding: 40px; border-radius: 20px; text-align: center; width: 400px; box-shadow: 0 20px 40px rgba(0,0,0,0.4); }
+        .login-input { width: 100%; padding: 15px; margin: 20px 0; border: 1px solid var(--border); border-radius: 10px; outline: none; }
+
+        /* PORTAL */
+        #main-content { display: none; padding: 25px; max-width: 1400px; margin: auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; background: white; padding: 20px 30px; border-radius: 15px; border-left: 6px solid var(--accent); box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .grid-main { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
+        .card { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border: 1px solid var(--border); }
+        .card-title { font-size: 1.1rem; font-weight: 700; color: var(--primary); margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+        .form-row { display: flex; gap: 15px; margin-bottom: 12px; }
+        .field { flex: 1; }
+        label { display: block; font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; margin-bottom: 4px; }
+        input, select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; transition: 0.3s; }
+
+        .btn-tabular { grid-column: span 2; padding: 18px; background: var(--primary); color: white; border: none; border-radius: 12px; font-weight: 800; font-size: 16px; cursor: pointer; animation: pulseSoft 2s infinite; margin: 5px 0; text-transform: uppercase; }
+        @keyframes pulseSoft { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(30, 41, 59, 0.4); } 70% { transform: scale(1.02); box-shadow: 0 0 0 12px rgba(30, 41, 59, 0); } 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(30, 41, 59, 0); } }
+
+        #area-motivos { display: none; grid-column: span 2; background: #eef2ff; padding: 20px; border-radius: 15px; border: 2px solid var(--accent); }
+        .infopack-grid { grid-column: span 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .info-card { background: white; padding: 20px; border-radius: 15px; border: 1px solid var(--border); text-align: center; }
+        .radio-box { display: inline-flex; background: #f1f5f9; padding: 5px; border-radius: 50px; margin-top: 10px; }
+        .radio-box input { display: none; }
+        .radio-box span { padding: 6px 18px; border-radius: 50px; font-size: 11px; font-weight: bold; transition: 0.3s; display: block; cursor: pointer; }
+        .opt-sim:checked + span { background: var(--success); color: white; }
+        .opt-nao:checked + span { background: var(--danger); color: white; }
+
+        .wp-box { margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee; display: none; }
+        .btn-send-wp { background: #22C55E; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: bold; width: 100%; margin-top: 5px; }
+
+        /* SIMULADOR WHATSAPP ANIMADO */
+        #simulador-whatsapp { position: fixed; inset: 0; background: #eae6df; z-index: 20000; display: none; flex-direction: row; height: 100vh; overflow: hidden; }
+        .wa-sidebar { width: 30%; background: #fff; border-right: 1px solid #ddd; display: flex; flex-direction: column; }
+        .wa-header { background: #f0f2f5; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ddd; }
+        .wa-search { padding: 8px; background: #fff; }
+        .wa-search input { background: #f0f2f5; border: none; border-radius: 8px; padding: 8px 12px; width: 100%; outline: none; }
+        .wa-chats { flex: 1; overflow-y: auto; }
+        .chat-item { display: flex; padding: 12px; border-bottom: 1px solid #f2f2f2; align-items: center; cursor: pointer; }
+        .chat-item.active { background: #f0f2f5; }
+        .wa-avatar { width: 45px; height: 45px; border-radius: 50%; margin-right: 15px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #ccc; }
+        .wa-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        
+        .wa-main { flex: 1; background-color: #efeae2; background-image: url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png'); display: flex; flex-direction: column; }
+        .wa-chat-header { background: #f0f2f5; padding: 10px 16px; display: flex; align-items: center; border-bottom: 1px solid #ddd; }
+        .wa-chat-body { flex: 1; padding: 20px 7%; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+        
+        .msg { max-width: 65%; padding: 8px 12px; border-radius: 8px; font-size: 14.2px; position: relative; box-shadow: 0 1px 0.5px rgba(0,0,0,0.13); margin-bottom: 2px; line-height: 1.4; }
+        .msg-in { background: #fff; align-self: flex-start; border-top-left-radius: 0; }
+        .msg-out { background: #d9fdd3; align-self: flex-end; border-top-right-radius: 0; }
+        
+        .typing { font-style: italic; color: #008069; font-size: 13px; font-weight: 500; display: none; }
+        .wa-footer { background: #f0f2f5; padding: 10px; display: flex; align-items: center; gap: 15px; }
+        .wa-footer input { flex: 1; border: none; padding: 10px; border-radius: 8px; outline: none; }
+        .wa-back { position: absolute; top: 15px; right: 25px; background: #B91C1C; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; z-index: 20001; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+
+        /* HISTÓRICO */
+        #modal-history { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; z-index: 9000; padding: 40px; }
+        .modal-body { background: white; width: 100%; height: 100%; border-radius: 20px; padding: 30px; overflow-y: auto; }
+        .btn-action { padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+<div id="login-screen">
+    <div class="login-card animate__animated animate__fadeIn">
+        <h2 style="color: var(--primary); margin-bottom: 5px;">PORTAL DE TABULAÇÃO <span style="color: var(--accent)">PME</span></h2>
+        <p style="font-size: 12px; color: #64748B;">NEXUS VIRTUAL SIMULATOR</p>
+        <input type="text" id="user-login" class="login-input" placeholder="Nome do Especialista">
+        <button class="btn-action" style="background: var(--accent); width: 100%" onclick="login()">INICIAR EXPEDIENTE</button>
+    </div>
+</div>
+
+<div id="main-content">
+    <div class="header">
+        <div>
+            <h1 style="color: var(--primary)">PORTAL DE TABULAÇÃO PME</h1>
+            <p id="op-label" style="font-weight: 700; color: var(--accent)"></p>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <button class="btn-action" onclick="abrirHistorico()"><i class="fas fa-history"></i></button>
+            <button class="btn-action" style="background: var(--danger); color: white;" onclick="location.reload()"><i class="fas fa-power-off"></i></button>
+        </div>
+    </div>
+
+    <div class="grid-main" id="printable-area">
+        <div class="card animate__animated animate__fadeInLeft">
+            <div class="card-title"><i class="fas fa-user-tie"></i> DADOS DO GESTOR</div>
+            <div class="form-row"><div class="field"><label>Nome Completo</label><input type="text" id="g-nome" placeholder="Ex: João da Silva"></div></div>
+            <div class="form-row">
+                <div class="field"><label>Email Corporativo</label><input type="email" id="g-email"></div>
+                <div class="field"><label>CPF</label><input type="text" id="g-cpf"></div>
+            </div>
+            <div class="form-row">
+                <div class="field"><label>RG</label><input type="text" id="g-rg"></div>
+                <div class="field"><label>Celular</label><input type="text" id="g-cel"></div>
+            </div>
+            <div class="field">
+                <label>Contato originado pelo gestor?</label>
+                <div class="radio-box">
+                    <label><input type="radio" name="origem" value="Sim" class="opt-sim"><span>SIM</span></label>
+                    <label><input type="radio" name="origem" value="Não" class="opt-nao" checked><span>NÃO</span></label>
+                </div>
+            </div>
+        </div>
+
+        <div class="card animate__animated animate__fadeInRight">
+            <div class="card-title"><i class="fas fa-id-card"></i> DADOS DA RECEITA FEDERAL</div>
+            <div class="form-row">
+                <div class="field" style="display: flex; gap: 8px;">
+                    <input type="text" id="cnpj-in" placeholder="CNPJ apenas números">
+                    <button onclick="buscarCNPJ()" style="background: var(--primary); color: white; border: none; padding: 0 20px; border-radius: 8px;"><i class="fas fa-search"></i></button>
+                </div>
+            </div>
+            <div class="form-row"><div class="field"><label>Razão Social</label><input type="text" id="r-razao" readonly></div></div>
+            <div class="form-row"><div class="field"><label>Nome Fantasia</label><input type="text" id="r-fant" readonly></div></div>
+            <div class="form-row">
+                <div class="field"><label>Cidade/UF</label><input type="text" id="r-cid" readonly></div>
+                <div class="field"><label>CEP</label><input type="text" id="r-cep" readonly></div>
+            </div>
+            <div class="form-row"><div class="field"><label>Situação Cadastral</label><input type="text" id="r-sit" readonly style="color: var(--success); font-weight: bold;"></div></div>
+        </div>
+
+        <button class="btn-tabular" onclick="document.getElementById('area-motivos').style.display='block'">ABRIR TABULAÇÃO</button>
+
+        <div id="area-motivos" class="card">
+            <div class="form-row">
+                <div class="field">
+                    <label>Principal</label>
+                    <select id="m-pri" onchange="mudarSub()">
+                        <option value="">Selecione...</option>
+                        <option value="FINANCEIRO">FINANCEIRO</option>
+                        <option value="CADASTRO">CADASTRO</option>
+                        <option value="TRANSFERÊNCIA">TRANSFERÊNCIA</option>
+                        <option value="COMERCIAL">COMERCIAL</option>
+                        <option value="IMPRODUTIVAS">IMPRODUTIVAS</option>
+                    </select>
+                </div>
+                <div class="field"><label>Submotivo</label><select id="m-sub"></select></div>
+            </div>
+        </div>
+
+        <div class="infopack-grid">
+            <div class="info-card"><strong>CADASTRO</strong><br><div class="radio-box"><label><input type="radio" name="i1" class="opt-sim"><span>SIM</span></label><label><input type="radio" name="i1" class="opt-nao" checked><span>NÃO</span></label></div></div>
+            <div class="info-card"><strong>2ª VIA FATURA</strong><br><div class="radio-box"><label><input type="radio" name="i2" class="opt-sim"><span>SIM</span></label><label><input type="radio" name="i2" class="opt-nao" checked><span>NÃO</span></label></div></div>
+            <div class="info-card">
+                <strong>BIOMETRIA</strong><br>
+                <div class="radio-box">
+                    <label><input type="radio" name="i-bio" value="Sim" class="opt-sim" onchange="toggleWP(this)"><span>SIM</span></label>
+                    <label><input type="radio" name="i-bio" value="Não" class="opt-nao" checked onchange="toggleWP(this)"><span>NÃO</span></label>
+                </div>
+                <div id="wp-send-area" class="wp-box">
+                    <input type="text" id="wp-num" placeholder="Número Cliente" style="text-align: center;">
+                    <button class="btn-send-wp" onclick="iniciarVendaAnimada()"><i class="fab fa-whatsapp"></i> ENVIAR BIOMETRIA</button>
+                </div>
+            </div>
+        </div>
+        <button class="btn-action" style="grid-column: span 2; background: var(--primary); color: white; padding: 22px; font-size: 16px; border-radius: 12px;" onclick="gerarPDF()"><i class="fas fa-file-pdf"></i> SALVAR ATENDIMENTO E GERAR COMPROVANTE</button>
+    </div>
+</div>
+
+<div id="simulador-whatsapp">
+    <button class="wa-back" onclick="fecharWP()">Sair do Simulador</button>
+    <div class="wa-sidebar">
+        <div class="wa-header">
+            <div class="wa-avatar"><img src="https://i.pravatar.cc/150?u=me" alt="Op"></div>
+            <div style="color:#54656f; display:flex; gap:18px;"><i class="fas fa-circle-notch"></i><i class="fas fa-message"></i><i class="fas fa-ellipsis-v"></i></div>
+        </div>
+        <div class="wa-search"><input type="text" placeholder="Pesquisar ou começar uma nova conversa"></div>
+        <div class="wa-chats">
+            <div class="chat-item active">
+                <div class="wa-avatar" id="active-side-av"></div>
+                <div style="flex:1"><b id="active-side-name"></b><br><span id="typing-label" class="typing">Digitando...</span></div>
+                <div style="font-size: 11px; color: #667781;">Agora</div>
+            </div>
+            <div class="chat-item">
+                <div class="wa-avatar"><img src="https://i.pravatar.cc/150?u=joao" alt=""></div>
+                <div style="flex:1"><b>João Silva (Financeiro)</b><br><span style="font-size: 12px; color: #667781;">A fatura foi paga.</span></div>
+                <div style="font-size: 11px; color: #667781;">09:15</div>
+            </div>
+            <div class="chat-item">
+                <div class="wa-avatar"><img src="https://i.pravatar.cc/150?u=ana" alt=""></div>
+                <div style="flex:1"><b>Ana Paula</b><br><span style="font-size: 12px; color: #667781;">Obrigada pelo suporte!</span></div>
+                <div style="font-size: 11px; color: #667781;">Ontem</div>
+            </div>
+        </div>
+    </div>
+    <div class="wa-main">
+        <div class="wa-chat-header">
+            <div class="wa-avatar" id="active-header-av"></div>
+            <div style="flex:1"><b id="active-header-name"></b><br><span style="font-size:12px; color:#667781" id="status-label">Online</span></div>
+            <div style="color:#54656f; display:flex; gap:20px;"><i class="fas fa-video"></i><i class="fas fa-phone"></i><i class="fas fa-search"></i></div>
+        </div>
+        <div class="wa-chat-body" id="chat-msgs">
+            <div style="align-self:center; background:#fff; padding:5px 12px; border-radius:8px; font-size:12px; margin: 10px 0; box-shadow: 0 1px 1px rgba(0,0,0,0.1);">HOJE</div>
+        </div>
+        <div class="wa-footer">
+            <i class="far fa-smile" style="font-size: 24px; color: #54656f;"></i>
+            <i class="fas fa-plus" style="font-size: 22px; color: #54656f;"></i>
+            <input type="text" id="wa-input-ficticio" placeholder="Mensagem">
+            <i class="fas fa-microphone" style="font-size: 22px; color: #54656f;"></i>
+        </div>
+    </div>
+</div>
+
+<div id="modal-history"><div class="modal-body"><h2>Histórico Recente</h2><button class="btn-action" style="margin-bottom: 20px;" onclick="document.getElementById('modal-history').style.display='none'">FECHAR</button><table style="width: 100%; border-collapse: collapse;"><thead style="background: #f1f5f9;"><tr><th style="padding: 10px;">Data</th><th style="padding: 10px;">Gestor</th><th style="padding: 10px;">Motivo</th></tr></thead><tbody id="log-body"></tbody></table></div></div>
+
+<script>
+    let op = "";
+    let banco = JSON.parse(localStorage.getItem('pme_nexus_final') || '[]');
+
+    function login() {
+        const n = document.getElementById('user-login').value;
+        if(!n) return alert("Por favor, identifique-se.");
+        op = n;
+        document.getElementById('op-label').innerText = "ESPECIALISTA: " + n.toUpperCase();
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('main-content').style.display = 'block';
+    }
+
+    async function buscarCNPJ() {
+        const c = document.getElementById('cnpj-in').value.replace(/\D/g,'');
+        if(c.length !== 14) return alert("CNPJ Inválido.");
+        try {
+            const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${c}`);
+            const d = await r.json();
+            document.getElementById('r-razao').value = d.razao_social;
+            document.getElementById('r-fant').value = d.nome_fantasia || d.razao_social;
+            document.getElementById('r-cid').value = d.municipio + "/" + d.uf;
+            document.getElementById('r-cep').value = d.cep;
+            document.getElementById('r-sit').value = d.descricao_situacao_cadastral;
+        } catch { alert("Servidor da Receita Indisponível."); }
+    }
+
+    function mudarSub() {
+        const p = document.getElementById('m-pri').value;
+        const s = document.getElementById('m-sub'); s.innerHTML = "";
+        const m = {
+            "FINANCEIRO": ["2VIA FATURAS", "BOLETOS ACORDO", "PARCELAMENTO CONTESTAÇÃO"],
+            "CADASTRO": ["ATUALIZAÇÃO CADASTRAL – GESTOR CADASTRADO", "ATUALIZAÇÃO CADASTRAL – SEM GESTOR CADASTRADO"],
+            "TRANSFERÊNCIA": ["ILHA TÉCNICA", "AVANÇADOS", "MUDANÇA DE ENDEREÇO"],
+            "COMERCIAL": ["ADESÃO PRODUTOS/SERVIÇOS", "CANCELAMENTO PRODUTOS"],
+            "IMPRODUTIVAS": ["QUEDA DE LIGAÇÃO"]
+        };
+        if(m[p]) m[p].forEach(x => s.innerHTML += `<option value="${x}">${x}</option>`);
+    }
+
+    function toggleWP(r) { document.getElementById('wp-send-area').style.display = (r.value === "Sim") ? 'block' : 'none'; }
+
+    function fecharWP() { 
+        document.getElementById('simulador-whatsapp').style.display = 'none'; 
+        document.getElementById('chat-msgs').innerHTML = '<div style="align-self:center; background:#fff; padding:5px 12px; border-radius:8px; font-size:12px; margin: 10px 0; box-shadow: 0 1px 1px rgba(0,0,0,0.1);">HOJE</div>';
+    }
+
+    function iniciarVendaAnimada() {
+        const nome = document.getElementById('g-nome').value || "Gestor";
+        const simu = document.getElementById('simulador-whatsapp');
+        const box = document.getElementById('chat-msgs');
+        const typingLabel = document.getElementById('typing-label');
+        const statusLabel = document.getElementById('status-label');
+
+        // Setup inicial
+        simu.style.display = 'flex';
+        document.getElementById('active-side-name').innerText = nome;
+        document.getElementById('active-header-name').innerText = nome;
+        const avatarUrl = `https://i.pravatar.cc/150?u=${nome}`;
+        document.getElementById('active-side-av').innerHTML = `<img src="${avatarUrl}">`;
+        document.getElementById('active-header-av').innerHTML = `<img src="${avatarUrl}">`;
+
+        // Sequência de Mensagens
+        setTimeout(() => {
+            addMsg("out", `Olá, <b>${nome}</b>! Vi que entrou em contato recentemente com um dos nossos especialistas VIVO. Percebemos que você ainda não possui biometria cadastrada. Vamos atualizar seu cadastro agora?`);
+        }, 1000);
+
+        setTimeout(() => { 
+            typingLabel.style.display = 'block'; 
+            statusLabel.innerText = 'Digitando...';
+        }, 2500);
+
+        setTimeout(() => {
+            typingLabel.style.display = 'none';
+            statusLabel.innerText = 'Online';
+            addMsg("in", `Oi! Sim, eu gostaria de atualizar. Como funciona?`);
+        }, 4500);
+
+        setTimeout(() => {
+            addMsg("out", `Perfeito! Vou te enviar o link seguro. Basta abrir pelo seu celular e seguir as instruções de foto facial. É bem rápido!`);
+        }, 6000);
+
+        setTimeout(() => {
+            addMsg("out", `🔗 <b>Link de Validação:</b> <span style="color: blue; text-decoration: underline;">vivo.com.br/biometria-pme-valid-772</span>`);
+        }, 7500);
+
+        setTimeout(() => { 
+            typingLabel.style.display = 'block'; 
+            statusLabel.innerText = 'Digitando...';
+        }, 9000);
+
+        setTimeout(() => {
+            typingLabel.style.display = 'none';
+            statusLabel.innerText = 'Online';
+            addMsg("in", `Pronto! Já fiz aqui. Apareceu "Cadastro Atualizado com Sucesso".`);
+        }, 11500);
+
+        setTimeout(() => {
+            addMsg("out", `Excelente! Biometria confirmada em nosso sistema. Algo mais em que posso ajudar?`);
+        }, 13000);
+    }
+
+    function addMsg(type, texto) {
+        const box = document.getElementById('chat-msgs');
+        const m = document.createElement('div');
+        m.className = `msg msg-${type} animate__animated animate__fadeInUp`;
+        m.innerHTML = texto + `<div style="font-size:10px; color:#667781; text-align:right; margin-top:4px;">${new Date().getHours()}:${new Date().getMinutes()} ${type=='out'?'✓✓':''}</div>`;
+        box.appendChild(m);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function gerarPDF() {
+        const n = document.getElementById('g-nome').value;
+        if(!n) return alert("Preencha o nome do gestor.");
+        const element = document.getElementById('printable-area');
+        html2pdf().from(element).set({ margin: 0.5, filename: `TABULACAO_PME_${n}.pdf`, html2canvas: { scale: 2 } }).save();
+        
+        banco.push({ data: new Date().toLocaleString(), gestor: n, motivo: document.getElementById('m-pri').value });
+        localStorage.setItem('pme_nexus_final', JSON.stringify(banco));
+        alert("Atendimento salvo no histórico e PDF gerado!");
+    }
+
+    function abrirHistorico() {
+        document.getElementById('modal-history').style.display = 'block';
+        const b = document.getElementById('log-body'); b.innerHTML = "";
+        banco.reverse().forEach(x => b.innerHTML += `<tr><td style="padding:8px; border-bottom:1px solid #eee;">${x.data}</td><td style="padding:8px; border-bottom:1px solid #eee;">${x.gestor}</td><td style="padding:8px; border-bottom:1px solid #eee;">${x.motivo}</td></tr>`);
+    }
+</script>
+</body>
+</html>
